@@ -1,0 +1,48 @@
+name: Build UWP ARM (1703)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Create self-signed code signing certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=SpotMobile1703" -KeyUsage DigitalSignature -FriendlyName "SpotMobile1703" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pwd = ConvertTo-SecureString -String "spotmobile" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath "SpotMobile1703.pfx" -Password $pwd
+          Export-Certificate -Cert $cert -FilePath "SpotMobile1703.cer"
+
+      - name: Restore NuGet packages
+        run: msbuild SpotMobile1703.csproj /t:Restore /p:Configuration=Release /p:Platform=ARM
+
+      - name: Build Signed ARM AppxBundle
+        run: >
+          msbuild SpotMobile1703.csproj
+          /p:Configuration=Release
+          /p:Platform=ARM
+          /p:AppxBundle=Always
+          /p:AppxBundlePlatforms="ARM"
+          /p:UapAppxPackageBuildMode=SideloadOnly
+          /p:AppxPackageSigningEnabled=true
+          /p:PackageCertificateKeyFile=SpotMobile1703.pfx
+          /p:PackageCertificatePassword=spotmobile
+
+      - name: Upload Appx Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpotMobile1703-ARM
+          path: |
+            AppPackages/**/*
+            SpotMobile1703.cer
