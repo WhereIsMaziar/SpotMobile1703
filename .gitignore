@@ -1,0 +1,8 @@
+bin/
+obj/
+AppPackages/
+BundleArtifacts/
+*.pfx
+*.cer
+.vs/
+*.user
