@@ -1,0 +1,351 @@
+<Page
+    x:Class="SpotMobile1703.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#000000">
+
+    <Page.Resources>
+        <!-- Equalizer Bar Animations -->
+        <Storyboard x:Name="EqualizerStoryboard" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetName="EqBar1" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.25" To="1.0" Duration="0:0:0.38"/>
+            <DoubleAnimation Storyboard.TargetName="EqBar2" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.9" To="0.2" Duration="0:0:0.45"/>
+            <DoubleAnimation Storyboard.TargetName="EqBar3" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.3" To="0.95" Duration="0:0:0.32"/>
+            <DoubleAnimation Storyboard.TargetName="EqBar4" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.8" To="0.3" Duration="0:0:0.5"/>
+        </Storyboard>
+
+        <!-- Album Art Breathing Glow -->
+        <Storyboard x:Name="AlbumPulseStoryboard" RepeatBehavior="Forever" AutoReverse="True">
+            <DoubleAnimation Storyboard.TargetName="AlbumGlow" Storyboard.TargetProperty="Opacity" From="0.22" To="0.72" Duration="0:0:1.6"/>
+            <DoubleAnimation Storyboard.TargetName="AlbumArtScale" Storyboard.TargetProperty="ScaleX" From="1.0" To="1.03" Duration="0:0:1.6"/>
+            <DoubleAnimation Storyboard.TargetName="AlbumArtScale" Storyboard.TargetProperty="ScaleY" From="1.0" To="1.03" Duration="0:0:1.6"/>
+        </Storyboard>
+
+        <!-- Track Change Slide-Up + Fade-In -->
+        <Storyboard x:Name="TrackChangeStoryboard">
+            <DoubleAnimation Storyboard.TargetName="TrackInfoTransform" Storyboard.TargetProperty="Y" From="18" To="0" Duration="0:0:0.32">
+                <DoubleAnimation.EasingFunction>
+                    <CubicEase EasingMode="EaseOut"/>
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="TrackInfoPanel" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.32"/>
+        </Storyboard>
+
+        <!-- Zune Backdrop Fade-In -->
+        <Storyboard x:Name="BackdropFadeStoryboard">
+            <DoubleAnimation Storyboard.TargetName="BackdropArt" Storyboard.TargetProperty="Opacity" From="0.02" To="0.18" Duration="0:0:0.65"/>
+        </Storyboard>
+    </Page.Resources>
+
+    <Grid>
+        <!-- Zune / Windows Phone Full-Bleed Backdrop -->
+        <Image x:Name="BackdropArt" Stretch="UniformToFill" Opacity="0.18"/>
+        <Rectangle>
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#CC000000" Offset="0.0"/>
+                    <GradientStop Color="#99000000" Offset="0.45"/>
+                    <GradientStop Color="#F2000000" Offset="1.0"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Metro Top App Title -->
+            <StackPanel Grid.Row="0" Margin="16,10,16,0" Orientation="Horizontal">
+                <TextBlock Text="SPOTMOBILE" FontSize="12" FontWeight="Bold" Foreground="#1DB954" CharacterSpacing="120"/>
+                <TextBlock x:Name="ModeBadge" Text=" • PREVIEW" FontSize="12" FontWeight="SemiBold" Foreground="#999999" CharacterSpacing="80"/>
+            </StackPanel>
+
+            <!-- 6-Tab Windows Phone Pivot -->
+            <Pivot x:Name="MainPivot" Grid.Row="1">
+                <Pivot.HeaderTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" FontSize="28" FontWeight="Light" Margin="0,0,8,0"/>
+                    </DataTemplate>
+                </Pivot.HeaderTemplate>
+
+                <!-- 1. NOW PLAYING -->
+                <PivotItem Header="now playing">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="12,8,12,24" HorizontalAlignment="Stretch">
+                            <Grid HorizontalAlignment="Center" Margin="0,6,0,16">
+                                <Border x:Name="AlbumGlow" Width="228" Height="228" Background="#1DB954" Opacity="0.2" CornerRadius="4"/>
+                                <Border Width="220" Height="220" Background="#141414" RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform x:Name="AlbumArtScale" ScaleX="1" ScaleY="1"/>
+                                    </Border.RenderTransform>
+                                    <Image x:Name="NowPlayingArt" Stretch="UniformToFill"/>
+                                </Border>
+                            </Grid>
+
+                            <!-- Equalizer + Track Info -->
+                            <StackPanel x:Name="TrackInfoPanel" Margin="4,0,4,10">
+                                <StackPanel.RenderTransform>
+                                    <TranslateTransform x:Name="TrackInfoTransform" Y="0"/>
+                                </StackPanel.RenderTransform>
+                                <StackPanel Orientation="Horizontal">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0" Height="18">
+                                        <Rectangle x:Name="EqBar1" Width="3" Height="18" Fill="#1DB954" Margin="0,0,2,0" RenderTransformOrigin="0.5,1">
+                                            <Rectangle.RenderTransform><ScaleTransform ScaleY="0.3"/></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle x:Name="EqBar2" Width="3" Height="18" Fill="#1DB954" Margin="0,0,2,0" RenderTransformOrigin="0.5,1">
+                                            <Rectangle.RenderTransform><ScaleTransform ScaleY="0.6"/></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle x:Name="EqBar3" Width="3" Height="18" Fill="#1DB954" Margin="0,0,2,0" RenderTransformOrigin="0.5,1">
+                                            <Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle x:Name="EqBar4" Width="3" Height="18" Fill="#1DB954" RenderTransformOrigin="0.5,1">
+                                            <Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                    </StackPanel>
+                                    <TextBlock x:Name="NowPlayingTitle" Text="Nothing Playing" FontSize="22" FontWeight="SemiLight" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <TextBlock x:Name="NowPlayingArtist" Text="Pick a track from home, search, or liked" FontSize="15" Foreground="#1DB954" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="NowPlayingAlbum" Text="" FontSize="12" Foreground="#999999" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+
+                            <!-- Progress Bar + Time -->
+                            <Grid Margin="4,0,4,14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <ProgressBar x:Name="PlaybackProgress" Minimum="0" Maximum="100" Value="0" Foreground="#1DB954" Background="#2A2A2A" Height="4"/>
+                                <Grid Grid.Row="1" Margin="0,4,0,0">
+                                    <TextBlock x:Name="ElapsedTimeText" Text="0:00" FontSize="11" Foreground="#999999" HorizontalAlignment="Left"/>
+                                    <TextBlock x:Name="TotalTimeText" Text="0:00" FontSize="11" Foreground="#999999" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </Grid>
+
+                            <!-- Metro Transport Controls -->
+                            <Grid HorizontalAlignment="Center" Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="PrevBtn" Grid.Column="0" Content="⏮" FontSize="20" Width="56" Height="56" Margin="0,0,16,0" Click="Prev_Click" Background="#141414" Foreground="White"/>
+                                <Button x:Name="PlayPauseBtn" Grid.Column="1" Content="▶" FontSize="24" Width="68" Height="68" Click="PlayPause_Click" Background="#1DB954" Foreground="Black" FontWeight="Bold"/>
+                                <Button x:Name="NextBtn" Grid.Column="2" Content="⏭" FontSize="20" Width="56" Height="56" Margin="16,0,0,0" Click="Next_Click" Background="#141414" Foreground="White"/>
+                            </Grid>
+
+                            <ToggleSwitch x:Name="ConnectToggle" HorizontalAlignment="Center" OffContent="Local 30s Preview" OnContent="Spotify Connect" Toggled="ConnectToggle_Toggled"/>
+
+                            <!-- Connect Device Picker -->
+                            <StackPanel x:Name="ConnectPanel" Visibility="Collapsed" Margin="4,10,4,0">
+                                <TextBlock Text="CONNECT DEVICE" FontSize="11" FontWeight="Bold" Foreground="#1DB954" CharacterSpacing="100" Margin="0,0,0,4"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="DevicesCombo" DisplayMemberPath="DisplayName" HorizontalAlignment="Stretch" Margin="0,0,6,0"/>
+                                    <Button Grid.Column="1" Content="↻" Click="RefreshDevices_Click" Margin="0,0,6,0" Background="#141414" Foreground="White"/>
+                                    <Button Grid.Column="2" Content="SYNC" Click="SyncConnect_Click" Background="#141414" Foreground="#1DB954" FontWeight="SemiBold"/>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </PivotItem>
+
+                <!-- 2. HOME (Metro Live Tiles) -->
+                <PivotItem Header="home">
+                    <Grid Margin="8,4,8,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Button Grid.Row="0" Content="REFRESH RECENTLY PLAYED" Click="RefreshHome_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8" Background="#141414" Foreground="#1DB954" FontWeight="SemiBold"/>
+                        <GridView x:Name="HomeGrid" Grid.Row="1" IsItemClickEnabled="True" ItemClick="HomeGrid_ItemClick" HorizontalAlignment="Center">
+                            <GridView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <EntranceThemeTransition IsStaggeringEnabled="True"/>
+                                </TransitionCollection>
+                            </GridView.ItemContainerTransitions>
+                            <GridView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Width="150" Height="150" Margin="4" Background="#141414">
+                                        <Image Source="{Binding ImageUrl}" Stretch="UniformToFill"/>
+                                        <Rectangle VerticalAlignment="Bottom" Height="56">
+                                            <Rectangle.Fill>
+                                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                                    <GradientStop Color="#00000000" Offset="0"/>
+                                                    <GradientStop Color="#E6000000" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Rectangle.Fill>
+                                        </Rectangle>
+                                        <StackPanel VerticalAlignment="Bottom" Padding="8,4">
+                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#1DB954" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </GridView.ItemTemplate>
+                        </GridView>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 3. PLAYLISTS -->
+                <PivotItem Header="playlists">
+                    <Grid Margin="8,4,8,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Button x:Name="RefreshPlaylistsBtn" Content="REFRESH PLAYLISTS" Click="RefreshPlaylists_Click" HorizontalAlignment="Stretch" Background="#141414" Foreground="#1DB954" FontWeight="SemiBold"/>
+                            <Button x:Name="BackToPlaylistsBtn" Content="← BACK TO PLAYLISTS" Click="BackToPlaylists_Click" HorizontalAlignment="Stretch" Background="#141414" Foreground="#1DB954" FontWeight="SemiBold" Visibility="Collapsed"/>
+                        </Grid>
+                        <ListView x:Name="PlaylistsList" Grid.Row="1" IsItemClickEnabled="True" ItemClick="PlaylistsList_ItemClick">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <EntranceThemeTransition IsStaggeringEnabled="True"/>
+                                </TransitionCollection>
+                            </ListView.ItemContainerTransitions>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="2,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Image Source="{Binding ImageUrl}" Width="48" Height="48" Stretch="UniformToFill"/>
+                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiLight" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="13" Foreground="#999999" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <ListView x:Name="PlaylistTracksList" Grid.Row="1" IsItemClickEnabled="True" ItemClick="PlaylistTracksList_ItemClick" Visibility="Collapsed">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <EntranceThemeTransition IsStaggeringEnabled="True"/>
+                                </TransitionCollection>
+                            </ListView.ItemContainerTransitions>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="2,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Image Source="{Binding ImageUrl}" Width="48" Height="48" Stretch="UniformToFill"/>
+                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiLight" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Artist}" FontSize="13" Foreground="#1DB954" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 4. SEARCH -->
+                <PivotItem Header="search">
+                    <Grid Margin="8,4,8,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="SearchBox" PlaceholderText="search songs, artists..." KeyDown="SearchBox_KeyDown" Margin="0,0,6,0" Background="#141414" Foreground="White" BorderBrush="#333333"/>
+                            <Button Grid.Column="1" Content="GO" Click="Search_Click" Background="#1DB954" Foreground="Black" FontWeight="Bold"/>
+                        </Grid>
+                        <ListView x:Name="SearchList" Grid.Row="1" IsItemClickEnabled="True" ItemClick="SearchList_ItemClick">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <EntranceThemeTransition IsStaggeringEnabled="True"/>
+                                    <AddDeleteThemeTransition/>
+                                </TransitionCollection>
+                            </ListView.ItemContainerTransitions>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="2,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Image Source="{Binding ImageUrl}" Width="48" Height="48" Stretch="UniformToFill"/>
+                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiLight" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Artist}" FontSize="13" Foreground="#1DB954" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 5. LIKED -->
+                <PivotItem Header="liked">
+                    <Grid Margin="8,4,8,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Button Grid.Row="0" Content="REFRESH LIKED SONGS" Click="Liked_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8" Background="#141414" Foreground="#1DB954" FontWeight="SemiBold"/>
+                        <ListView x:Name="LikedList" Grid.Row="1" IsItemClickEnabled="True" ItemClick="LikedList_ItemClick">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection>
+                                    <EntranceThemeTransition IsStaggeringEnabled="True"/>
+                                    <AddDeleteThemeTransition/>
+                                </TransitionCollection>
+                            </ListView.ItemContainerTransitions>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="2,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="52"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Image Source="{Binding ImageUrl}" Width="48" Height="48" Stretch="UniformToFill"/>
+                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiLight" Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Artist}" FontSize="13" Foreground="#1DB954" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </PivotItem>
+
+                <!-- 6. SETTINGS -->
+                <PivotItem Header="settings">
+                    <StackPanel Margin="12,8,12,0">
+                        <Border Background="#141414" Padding="12" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock x:Name="ProfileNameText" Text="Not signed in" FontSize="18" FontWeight="SemiLight" Foreground="White"/>
+                                <TextBlock x:Name="ProfilePlanText" Text="Paste a Spotify OAuth token below" FontSize="12" Foreground="#1DB954"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="SPOTIFY OAUTH TOKEN" FontSize="12" FontWeight="Bold" Foreground="#1DB954" CharacterSpacing="100" Margin="0,0,0,6"/>
+                        <PasswordBox x:Name="TokenBox" PlaceholderText="Paste your Spotify token here..." Margin="0,0,0,10" Background="#141414" Foreground="White"/>
+                        <Button Content="SAVE &amp; VERIFY TOKEN" Click="SaveToken_Click" HorizontalAlignment="Stretch" Background="#1DB954" Foreground="Black" FontWeight="Bold"/>
+                        <TextBlock Text="Get a token with user-read-private, user-library-read, user-read-recently-played, playlist-read-private, user-read-playback-state, and user-modify-playback-state scopes." FontSize="12" Foreground="#999999" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </PivotItem>
+            </Pivot>
+
+            <!-- Metro Status Bar -->
+            <Border Grid.Row="2" Background="#111111" Padding="14,6">
+                <TextBlock x:Name="StatusText" Text="Ready." FontSize="12" Foreground="#999999" TextTrimming="CharacterEllipsis"/>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>
