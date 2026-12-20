@@ -14,6 +14,27 @@ namespace SpotMobile1703
 
         protected override void OnLaunched(LaunchActivatedEventArgs e)
         {
+            EnsureMainPage();
+            Window.Current.Activate();
+        }
+
+        protected override async void OnActivated(IActivatedEventArgs args)
+        {
+            base.OnActivated(args);
+            var rootFrame = EnsureMainPage();
+            Window.Current.Activate();
+
+            if (args.Kind == ActivationKind.Protocol && args is ProtocolActivatedEventArgs protocolArgs)
+            {
+                if (rootFrame.Content is MainPage mainPage)
+                {
+                    await mainPage.HandleOAuthCallbackAsync(protocolArgs.Uri);
+                }
+            }
+        }
+
+        private Frame EnsureMainPage()
+        {
             Frame rootFrame = Window.Current.Content as Frame;
             if (rootFrame == null)
             {
@@ -23,9 +44,10 @@ namespace SpotMobile1703
 
             if (rootFrame.Content == null)
             {
-                rootFrame.Navigate(typeof(MainPage), e.Arguments);
+                rootFrame.Navigate(typeof(MainPage));
             }
-            Window.Current.Activate();
+
+            return rootFrame;
         }
     }
 }
