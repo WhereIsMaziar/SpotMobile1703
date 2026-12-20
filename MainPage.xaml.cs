@@ -7,6 +7,7 @@ using SpotMobile1703.Services;
 using Windows.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Windows.Security.Authentication.Web;
 using Windows.Storage;
 using Windows.System;
 using Windows.UI.Core;
@@ -30,6 +31,7 @@ namespace SpotMobile1703
         public MainPage()
         {
             this.InitializeComponent();
+            _spotify.OnTokensRefreshed = SaveTokensToSettings;
             SetupPlayerAndControls();
             LoadSavedToken();
         }
@@ -75,20 +77,40 @@ namespace SpotMobile1703
             };
         }
 
+        private void SaveTokensToSettings(string accessToken, string refreshToken, DateTimeOffset expiresAt)
+        {
+            var settings = ApplicationData.Current.LocalSettings;
+            settings.Values["SpotifyToken"] = accessToken ?? string.Empty;
+            settings.Values["SpotifyRefreshToken"] = refreshToken ?? string.Empty;
+            settings.Values["SpotifyTokenExpiryUtc"] = expiresAt.ToString("O");
+            TokenBox.Password = accessToken ?? string.Empty;
+        }
+
         private async void LoadSavedToken()
         {
             var settings = ApplicationData.Current.LocalSettings;
-            if (settings.Values.TryGetValue("SpotifyToken", out object tokenObj) && tokenObj is string token && !string.IsNullOrEmpty(token))
+            var clientId = settings.Values["SpotifyClientId"] as string ?? string.Empty;
+            var redirectUri = settings.Values["SpotifyRedirectUri"] as string ?? "spotmobile://callback";
+            var token = settings.Values["SpotifyToken"] as string ?? string.Empty;
+            var refreshToken = settings.Values["SpotifyRefreshToken"] as string ?? string.Empty;
+            var expiryStr = settings.Values["SpotifyTokenExpiryUtc"] as string;
+            DateTimeOffset expiresAt = DateTimeOffset.MinValue;
+            if (!string.IsNullOrEmpty(expiryStr)) DateTimeOffset.TryParse(expiryStr, out expiresAt);
+
+            ClientIdBox.Text = clientId;
+            RedirectUriBox.Text = redirectUri;
+            TokenBox.Password = token;
+            _spotify.ConfigureAuth(clientId, redirectUri, token, refreshToken, expiresAt);
+
+            if (!string.IsNullOrEmpty(token))
             {
-                TokenBox.Password = token;
-                _spotify.SetToken(token);
                 StatusText.Text = "Token loaded. Syncing...";
                 await InitializeSessionAsync();
             }
             else
             {
                 MainPivot.SelectedIndex = 5; // settings
-                StatusText.Text = "Paste your Spotify token in settings.";
+                StatusText.Text = "Enter your Spotify Client ID in settings.";
             }
         }
 
@@ -113,6 +135,101 @@ namespace SpotMobile1703
             }
         }
 
+        private bool PrepareClientAuth(out string clientId, out string redirectUri)
+        {
+            clientId = ClientIdBox.Text.Trim();
+            redirectUri = string.IsNullOrWhiteSpace(RedirectUriBox.Text) ? "spotmobile://callback" : RedirectUriBox.Text.Trim();
+            if (string.IsNullOrEmpty(clientId))
+            {
+                StatusText.Text = "Please enter your Spotify Client ID first.";
+                return false;
+            }
+            var settings = ApplicationData.Current.LocalSettings;
+            settings.Values["SpotifyClientId"] = clientId;
+            settings.Values["SpotifyRedirectUri"] = redirectUri;
+            _spotify.ConfigureAuth(clientId, redirectUri, _spotify.AccessToken, _spotify.RefreshToken, _spotify.TokenExpiresAtUtc);
+            return true;
+        }
+
+        private async void SignInSpotify_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PrepareClientAuth(out string clientId, out string redirectUri)) return;
+            try
+            {
+                var challenge = SpotifyService.CreatePkceChallenge(out string verifier);
+                ApplicationData.Current.LocalSettings.Values["PendingCodeVerifier"] = verifier;
+                var authUri = SpotifyService.BuildAuthorizeUri(clientId, redirectUri, challenge);
+
+                StatusText.Text = "Opening Spotify sign-in...";
+                var result = await WebAuthenticationBroker.AuthenticateAsync(WebAuthenticationOptions.None, authUri, new Uri(redirectUri));
+                if (result.ResponseStatus == WebAuthenticationStatus.Success)
+                {
+                    await HandleOAuthCallbackAsync(new Uri(result.ResponseData));
+                }
+                else
+                {
+                    StatusText.Text = $"Sign-in cancelled ({result.ResponseStatus}). Try 'Open Login in Browser'.";
+                }
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Broker error: {ex.Message}. Try 'Open Login in Browser'.";
+            }
+        }
+
+        private async void SignInBrowser_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PrepareClientAuth(out string clientId, out string redirectUri)) return;
+            var challenge = SpotifyService.CreatePkceChallenge(out string verifier);
+            ApplicationData.Current.LocalSettings.Values["PendingCodeVerifier"] = verifier;
+            var authUri = SpotifyService.BuildAuthorizeUri(clientId, redirectUri, challenge);
+            StatusText.Text = "Launching browser for Spotify sign-in...";
+            await Launcher.LaunchUriAsync(authUri);
+        }
+
+        public async Task HandleOAuthCallbackAsync(Uri callbackUri)
+        {
+            if (callbackUri == null) return;
+            var query = callbackUri.Query.TrimStart('?');
+            string code = null;
+            string error = null;
+            foreach (var part in query.Split('&'))
+            {
+                var kv = part.Split(new[] { '=' }, 2);
+                if (kv.Length != 2) continue;
+                var k = Uri.UnescapeDataString(kv[0]);
+                var v = Uri.UnescapeDataString(kv[1]);
+                if (k == "code") code = v;
+                else if (k == "error") error = v;
+            }
+
+            if (!string.IsNullOrEmpty(error))
+            {
+                StatusText.Text = $"Spotify login error: {error}";
+                return;
+            }
+
+            var verifier = ApplicationData.Current.LocalSettings.Values["PendingCodeVerifier"] as string;
+            if (string.IsNullOrEmpty(code) || string.IsNullOrEmpty(verifier))
+            {
+                StatusText.Text = "Missing authorization code or verifier.";
+                return;
+            }
+
+            try
+            {
+                StatusText.Text = "Exchanging code for tokens...";
+                await _spotify.ExchangeCodeForTokenAsync(code, verifier);
+                ApplicationData.Current.LocalSettings.Values.Remove("PendingCodeVerifier");
+                await InitializeSessionAsync();
+                MainPivot.SelectedIndex = 1; // home
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = ex.Message;
+            }
+        }
+
         private async void SaveToken_Click(object sender, RoutedEventArgs e)
         {
             var token = TokenBox.Password.Trim();
@@ -121,7 +238,7 @@ namespace SpotMobile1703
             if (string.IsNullOrEmpty(token))
             {
                 ProfileNameText.Text = "Not signed in";
-                ProfilePlanText.Text = "Paste a Spotify OAuth token below";
+                ProfilePlanText.Text = "Enter your Spotify Client ID below";
                 StatusText.Text = "Token cleared.";
                 return;
             }
