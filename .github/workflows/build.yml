@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: Checkout repository
@@ -15,6 +15,17 @@ jobs:
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
+
+      - name: Detect installed Windows SDK
+        shell: pwsh
+        run: |
+          $root = "C:\Program Files (x86)\Windows Kits\10\UnionMetadata"
+          $versions = Get-ChildItem $root -Directory | Where-Object { $_.Name -like "10.0.*" -and (Test-Path (Join-Path $_.FullName "Windows.winmd")) } | Sort-Object Name -Descending
+          if (-not $versions) { throw "No Windows 10 SDK with Windows.winmd found in $root" }
+          $preferred = $versions | Where-Object { $_.Name -eq "10.0.19041.0" } | Select-Object -First 1
+          $chosen = if ($preferred) { $preferred.Name } else { $versions[0].Name }
+          Write-Host "Using Windows SDK: $chosen"
+          "SDK_VERSION=$chosen" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Create self-signed code signing certificate
         shell: pwsh
@@ -25,13 +36,16 @@ jobs:
           Export-Certificate -Cert $cert -FilePath "SpotMobile1703.cer"
 
       - name: Restore NuGet packages
-        run: msbuild SpotMobile1703.csproj /t:Restore /p:Configuration=Release /p:Platform=ARM
+        run: msbuild SpotMobile1703.csproj /t:Restore /p:Configuration=Release /p:Platform=ARM /p:TargetPlatformVersion=${{ env.SDK_VERSION }} /p:TargetPlatformMinVersion=10.0.15063.0
 
       - name: Build Signed ARM AppxBundle
         run: >
           msbuild SpotMobile1703.csproj
           /p:Configuration=Release
           /p:Platform=ARM
+          /p:TargetPlatformVersion=${{ env.SDK_VERSION }}
+          /p:TargetPlatformMinVersion=10.0.15063.0
+          /p:UseDotNetNativeToolchain=false
           /p:AppxBundle=Always
           /p:AppxBundlePlatforms="ARM"
           /p:UapAppxPackageBuildMode=SideloadOnly
