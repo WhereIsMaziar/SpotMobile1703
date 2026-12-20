@@ -1,0 +1,23 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.31729.503
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpotMobile1703", "SpotMobile1703.csproj", "{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|ARM = Debug|ARM
+		Release|ARM = Release|ARM
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}.Debug|ARM.ActiveCfg = Debug|ARM
+		{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}.Debug|ARM.Build.0 = Debug|ARM
+		{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}.Debug|ARM.Deploy.0 = Debug|ARM
+		{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}.Release|ARM.ActiveCfg = Release|ARM
+		{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}.Release|ARM.Build.0 = Release|ARM
+		{8A1C3F2D-4B5E-4C9A-9D1E-2F3A4B5C6D7E}.Release|ARM.Deploy.0 = Release|ARM
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
