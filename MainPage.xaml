@@ -327,18 +327,31 @@
 
                 <!-- 6. SETTINGS -->
                 <PivotItem Header="settings">
-                    <StackPanel Margin="12,8,12,0">
-                        <Border Background="#141414" Padding="12" Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock x:Name="ProfileNameText" Text="Not signed in" FontSize="18" FontWeight="SemiLight" Foreground="White"/>
-                                <TextBlock x:Name="ProfilePlanText" Text="Paste a Spotify OAuth token below" FontSize="12" Foreground="#1DB954"/>
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="SPOTIFY OAUTH TOKEN" FontSize="12" FontWeight="Bold" Foreground="#1DB954" CharacterSpacing="100" Margin="0,0,0,6"/>
-                        <PasswordBox x:Name="TokenBox" PlaceholderText="Paste your Spotify token here..." Margin="0,0,0,10" Background="#141414" Foreground="White"/>
-                        <Button Content="SAVE &amp; VERIFY TOKEN" Click="SaveToken_Click" HorizontalAlignment="Stretch" Background="#1DB954" Foreground="Black" FontWeight="Bold"/>
-                        <TextBlock Text="Get a token with user-read-private, user-library-read, user-read-recently-played, playlist-read-private, user-read-playback-state, and user-modify-playback-state scopes." FontSize="12" Foreground="#999999" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="12,8,12,24">
+                            <Border Background="#141414" Padding="12" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock x:Name="ProfileNameText" Text="Not signed in" FontSize="18" FontWeight="SemiLight" Foreground="White"/>
+                                    <TextBlock x:Name="ProfilePlanText" Text="Enter your Spotify Client ID below" FontSize="12" Foreground="#1DB954"/>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="SPOTIFY CLIENT ID" FontSize="12" FontWeight="Bold" Foreground="#1DB954" CharacterSpacing="100" Margin="0,0,0,6"/>
+                            <TextBox x:Name="ClientIdBox" PlaceholderText="Paste your Spotify Client ID..." Margin="0,0,0,10" Background="#141414" Foreground="White"/>
+
+                            <TextBlock Text="REDIRECT URI" FontSize="12" FontWeight="Bold" Foreground="#999999" CharacterSpacing="100" Margin="0,0,0,6"/>
+                            <TextBox x:Name="RedirectUriBox" Text="spotmobile://callback" Margin="0,0,0,12" Background="#141414" Foreground="White"/>
+
+                            <Button Content="SIGN IN WITH SPOTIFY" Click="SignInSpotify_Click" HorizontalAlignment="Stretch" Background="#1DB954" Foreground="Black" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <Button Content="OPEN LOGIN IN BROWSER" Click="SignInBrowser_Click" HorizontalAlignment="Stretch" Background="#141414" Foreground="#1DB954" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+                            <TextBlock Text="Add spotmobile://callback as a Redirect URI in your Spotify Developer Dashboard app." FontSize="12" Foreground="#999999" TextWrapping="Wrap" Margin="0,0,0,18"/>
+
+                            <TextBlock Text="MANUAL ACCESS TOKEN (OPTIONAL)" FontSize="11" FontWeight="Bold" Foreground="#999999" CharacterSpacing="100" Margin="0,0,0,6"/>
+                            <PasswordBox x:Name="TokenBox" PlaceholderText="Paste raw OAuth token..." Margin="0,0,0,8" Background="#141414" Foreground="White"/>
+                            <Button Content="SAVE TOKEN" Click="SaveToken_Click" HorizontalAlignment="Stretch" Background="#141414" Foreground="White"/>
+                        </StackPanel>
+                    </ScrollViewer>
                 </PivotItem>
             </Pivot>
 
