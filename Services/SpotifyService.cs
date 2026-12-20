@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using SpotMobile1703.Models;
 using Windows.Data.Json;
+using Windows.Security.Cryptography;
+using Windows.Security.Cryptography.Core;
+using Windows.Storage.Streams;
 using Windows.Web.Http;
 using Windows.Web.Http.Headers;
 
@@ -11,17 +14,122 @@ namespace SpotMobile1703.Services
     public class SpotifyService
     {
         private readonly HttpClient _http = new HttpClient();
-        private string _token = string.Empty;
+
+        public string ClientId { get; private set; } = string.Empty;
+        public string RedirectUri { get; private set; } = "spotmobile://callback";
+        public string AccessToken { get; private set; } = string.Empty;
+        public string RefreshToken { get; private set; } = string.Empty;
+        public DateTimeOffset TokenExpiresAtUtc { get; private set; } = DateTimeOffset.MinValue;
+
+        public Action<string, string, DateTimeOffset> OnTokensRefreshed;
+
+        public bool HasToken => !string.IsNullOrEmpty(AccessToken);
 
         public void SetToken(string token)
         {
-            _token = (token ?? string.Empty).Trim();
-            _http.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(_token)
+            AccessToken = (token ?? string.Empty).Trim();
+            _http.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(AccessToken)
                 ? null
-                : new HttpCredentialsHeaderValue("Bearer", _token);
+                : new HttpCredentialsHeaderValue("Bearer", AccessToken);
         }
 
-        public bool HasToken => !string.IsNullOrEmpty(_token);
+        public void ConfigureAuth(string clientId, string redirectUri, string accessToken, string refreshToken, DateTimeOffset expiresAtUtc)
+        {
+            ClientId = (clientId ?? string.Empty).Trim();
+            RedirectUri = string.IsNullOrWhiteSpace(redirectUri) ? "spotmobile://callback" : redirectUri.Trim();
+            RefreshToken = (refreshToken ?? string.Empty).Trim();
+            TokenExpiresAtUtc = expiresAtUtc;
+            SetToken(accessToken);
+        }
+
+        public static string CreatePkceChallenge(out string codeVerifier)
+        {
+            IBuffer random = CryptographicBuffer.GenerateRandom(32);
+            codeVerifier = Base64UrlEncode(random);
+            var hasher = HashAlgorithmProvider.OpenAlgorithm(HashAlgorithmNames.Sha256);
+            IBuffer hashed = hasher.HashData(CryptographicBuffer.ConvertStringToBinary(codeVerifier, BinaryStringEncoding.Utf8));
+            return Base64UrlEncode(hashed);
+        }
+
+        private static string Base64UrlEncode(IBuffer buffer)
+        {
+            return CryptographicBuffer.EncodeToBase64String(buffer)
+                .Replace("+", "-")
+                .Replace("/", "_")
+                .TrimEnd('=');
+        }
+
+        public static Uri BuildAuthorizeUri(string clientId, string redirectUri, string codeChallenge)
+        {
+            var scopes = "user-read-private user-library-read user-read-recently-played playlist-read-private user-read-playback-state user-modify-playback-state";
+            var url = "https://accounts.spotify.com/authorize" +
+                      $"?client_id={Uri.EscapeDataString(clientId.Trim())}" +
+                      "&response_type=code" +
+                      $"&redirect_uri={Uri.EscapeDataString(redirectUri.Trim())}" +
+                      "&code_challenge_method=S256" +
+                      $"&code_challenge={Uri.EscapeDataString(codeChallenge)}" +
+                      $"&scope={Uri.EscapeDataString(scopes)}";
+            return new Uri(url);
+        }
+
+        public async Task ExchangeCodeForTokenAsync(string code, string codeVerifier)
+        {
+            var form = new HttpFormUrlEncodedContent(new Dictionary<string, string>
+            {
+                { "grant_type", "authorization_code" },
+                { "code", code },
+                { "redirect_uri", RedirectUri },
+                { "client_id", ClientId },
+                { "code_verifier", codeVerifier }
+            });
+            await RequestTokenAsync(form);
+        }
+
+        public async Task<bool> RefreshAccessTokenAsync()
+        {
+            if (string.IsNullOrEmpty(ClientId) || string.IsNullOrEmpty(RefreshToken)) return false;
+
+            var form = new HttpFormUrlEncodedContent(new Dictionary<string, string>
+            {
+                { "grant_type", "refresh_token" },
+                { "refresh_token", RefreshToken },
+                { "client_id", ClientId }
+            });
+            await RequestTokenAsync(form);
+            return true;
+        }
+
+        private async Task RequestTokenAsync(HttpFormUrlEncodedContent form)
+        {
+            using (var authHttp = new HttpClient())
+            {
+                var response = await authHttp.PostAsync(new Uri("https://accounts.spotify.com/api/token"), form);
+                var json = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new Exception($"Spotify Auth error: {(int)response.StatusCode} {json}");
+                }
+
+                var root = JsonObject.Parse(json);
+                var newAccess = GetString(root, "access_token");
+                var newRefresh = GetString(root, "refresh_token", RefreshToken);
+                var expiresIn = GetInt(root, "expires_in", 3600);
+                var expiresAt = DateTimeOffset.UtcNow.AddSeconds(Math.Max(60, expiresIn - 60));
+
+                RefreshToken = newRefresh;
+                TokenExpiresAtUtc = expiresAt;
+                SetToken(newAccess);
+                OnTokensRefreshed?.Invoke(AccessToken, RefreshToken, TokenExpiresAtUtc);
+            }
+        }
+
+        private async Task EnsureValidTokenAsync()
+        {
+            if (TokenExpiresAtUtc != DateTimeOffset.MinValue && DateTimeOffset.UtcNow >= TokenExpiresAtUtc)
+            {
+                await RefreshAccessTokenAsync();
+            }
+        }
 
         public async Task<SpotifyUser> GetCurrentUserAsync()
         {
@@ -191,7 +299,12 @@ namespace SpotMobile1703.Services
         public async Task<PlaybackStateInfo> GetCurrentPlaybackAsync()
         {
             if (!HasToken) return null;
+            await EnsureValidTokenAsync();
             var response = await _http.GetAsync(new Uri("https://api.spotify.com/v1/me/player"));
+            if ((int)response.StatusCode == 401 && await RefreshAccessTokenAsync())
+            {
+                response = await _http.GetAsync(new Uri("https://api.spotify.com/v1/me/player"));
+            }
             if ((int)response.StatusCode == 204) return null;
             if (!response.IsSuccessStatusCode)
             {
@@ -226,6 +339,7 @@ namespace SpotMobile1703.Services
         public async Task<bool> PlayOnConnectDeviceAsync(string trackUri, string deviceId = null)
         {
             if (!HasToken || string.IsNullOrEmpty(trackUri)) return false;
+            await EnsureValidTokenAsync();
 
             var url = "https://api.spotify.com/v1/me/player/play";
             if (!string.IsNullOrEmpty(deviceId))
@@ -234,14 +348,19 @@ namespace SpotMobile1703.Services
             }
 
             var body = $"{{\"uris\":[\"{trackUri}\"]}}";
-            var content = new HttpStringContent(body, Windows.Storage.Streams.UnicodeEncoding.Utf8, "application/json");
+            var content = new HttpStringContent(body, UnicodeEncoding.Utf8, "application/json");
             var response = await _http.PutAsync(new Uri(url), content);
+            if ((int)response.StatusCode == 401 && await RefreshAccessTokenAsync())
+            {
+                response = await _http.PutAsync(new Uri(url), content);
+            }
             return response.IsSuccessStatusCode;
         }
 
         public async Task ControlPlaybackAsync(string action, string deviceId = null)
         {
             if (!HasToken) return;
+            await EnsureValidTokenAsync();
             var suffix = string.IsNullOrEmpty(deviceId) ? string.Empty : $"?device_id={Uri.EscapeDataString(deviceId)}";
             var empty = new HttpStringContent(string.Empty);
 
@@ -258,6 +377,7 @@ namespace SpotMobile1703.Services
         public async Task SetVolumeAsync(int volumePercent, string deviceId = null)
         {
             if (!HasToken) return;
+            await EnsureValidTokenAsync();
             var vol = Math.Max(0, Math.Min(100, volumePercent));
             var url = $"https://api.spotify.com/v1/me/player/volume?volume_percent={vol}";
             if (!string.IsNullOrEmpty(deviceId))
@@ -270,7 +390,12 @@ namespace SpotMobile1703.Services
 
         private async Task<string> GetJsonAsync(string url)
         {
+            await EnsureValidTokenAsync();
             var response = await _http.GetAsync(new Uri(url));
+            if ((int)response.StatusCode == 401 && await RefreshAccessTokenAsync())
+            {
+                response = await _http.GetAsync(new Uri(url));
+            }
             if (!response.IsSuccessStatusCode)
             {
                 throw new Exception($"Spotify API error: {(int)response.StatusCode} {response.ReasonPhrase}");
